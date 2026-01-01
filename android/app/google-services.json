@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "276815508247",
+    "project_id": "ai-fitness-coach-fc460",
+    "storage_bucket": "ai-fitness-coach-fc460.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:276815508247:android:5693085051f6b010367d52",
+        "android_client_info": {
+          "package_name": "com.example.final_year_project"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "276815508247-n90u6aad931ee19j464nam2na4hht6vl.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.final_year_project",
+            "certificate_hash": "706ae085713fec385ed0dd211facc30f2b8064dc"
+          }
+        },
+        {
+          "client_id": "276815508247-7daujljg9kesv9ah2j5a1outa0lv39ss.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDy1ecdbRegw8i3Y4BZBvJEKO2lTF_MbNM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "276815508247-7daujljg9kesv9ah2j5a1outa0lv39ss.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

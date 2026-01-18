@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class OpenRouterDataSource {
-  static const String _apiKey = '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';
+  static const String _apiKey = 'paste_your_openrouter_api_key_here';
   static const String _baseUrl = 'https://openrouter.ai/api/v1/chat/completions';
   static const String _model = 'deepseek/deepseek-chat';
 

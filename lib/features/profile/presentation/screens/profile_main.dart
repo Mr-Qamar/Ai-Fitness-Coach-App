@@ -1,5 +1,6 @@
 import 'package:final_year_project/features/login/presentation/bloc/google_auth_bloc.dart';
 import 'package:final_year_project/features/profile/data/database/local_database.dart';
+import 'package:final_year_project/cores/bmi_calculator.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -22,6 +23,7 @@ class _ProfileMainState extends State<ProfileMain> {
   double _weight = 0.0;
   int _heightFeet = 0;
   int _heightInches = 0;
+  double _bmi = 0.0;
   bool _isLoading = true;
   
   // Weekly schedule exercises
@@ -68,6 +70,7 @@ class _ProfileMainState extends State<ProfileMain> {
           _weight = (profileData['weight'] ?? 0.0).toDouble();
           _heightFeet = profileData['height_feet'] ?? 0;
           _heightInches = profileData['height_inches'] ?? 0;
+          _bmi = (profileData['bmi'] ?? 0.0).toDouble();
         });
       } else {
         // Ensure a profile row exists so updates work correctly per-user
@@ -229,6 +232,10 @@ class _ProfileMainState extends State<ProfileMain> {
     if (result != null) {
       setState(() => _weight = result);
       await _localDb.updateUserWeight(_currentUser!.uid, result);
+      
+      // Calculate and save BMI
+      _calculateAndSaveBMI();
+      
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Weight updated successfully!')),
@@ -302,12 +309,136 @@ class _ProfileMainState extends State<ProfileMain> {
         _heightFeet,
         _heightInches,
       );
+      
+      // Calculate and save BMI
+      _calculateAndSaveBMI();
+      
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Height updated successfully!')),
         );
       }
     }
+  }
+
+  void _calculateAndSaveBMI() async {
+    if (_currentUser == null || _weight <= 0 || (_heightFeet == 0 && _heightInches == 0)) {
+      return;
+    }
+
+    final calculatedBMI = BMICalculator.calculateBMI(_weight, _heightFeet, _heightInches);
+    setState(() => _bmi = calculatedBMI);
+    
+    await _localDb.updateUserBMI(_currentUser!.uid, calculatedBMI);
+  }
+
+  void _showBMIInfo() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('BMI Information'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (_bmi > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16.0),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: _bmi < 18.5
+                          ? Color(0xFFFF6B6B).withOpacity(0.1)
+                          : _bmi < 25
+                              ? Color(0xFF51CF66).withOpacity(0.1)
+                              : _bmi < 30
+                                  ? Color(0xFFFFD43B).withOpacity(0.1)
+                                  : Color(0xFFFF8C42).withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: _bmi < 18.5
+                            ? Color(0xFFFF6B6B)
+                            : _bmi < 25
+                                ? Color(0xFF51CF66)
+                                : _bmi < 30
+                                    ? Color(0xFFFFD43B)
+                                    : Color(0xFFFF8C42),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          'Your BMI: ${_bmi.toStringAsFixed(1)}',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Category: ${BMICalculator.getBMICategory(_bmi)}',
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              const Text(
+                'BMI (Body Mass Index) Calculation:',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'BMI = Weight (kg) / Height (m)²\n\n'
+                'The formula uses your weight in kilograms divided by your height in meters squared.',
+                style: TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'BMI Categories:',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                '• Underweight: < 18.5\n'
+                '• Normal Weight: 18.5 - 24.9\n'
+                '• Overweight: 25 - 29.9\n'
+                '• Obese: ≥ 30',
+                style: TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Low BMI (Underweight) - What it Means:',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'A BMI below 18.5 indicates insufficient body weight. This may be associated with:\n\n'
+                '• Nutritional deficiencies\n'
+                '• Weakened immune system\n'
+                '• Reduced bone density\n'
+                '• Hormonal imbalances\n\n'
+                'To improve low BMI:\n'
+                '1. Increase caloric intake with nutrient-dense foods\n'
+                '2. Eat frequent, smaller meals\n'
+                '3. Include protein-rich foods\n'
+                '4. Add healthy fats (nuts, seeds, avocados)\n'
+                '5. Regular exercise to build muscle mass\n'
+                '6. Consult a nutritionist for personalized advice',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _handleLogout() async {
@@ -501,6 +632,95 @@ class _ProfileMainState extends State<ProfileMain> {
                                         color: Theme.of(context).colorScheme.primary,
                                       ),
                                     ],
+                                  ),
+                                ],
+                              ),
+                              const Divider(),
+                              // BMI
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        const Text(
+                                          'BMI:',
+                                          style: TextStyle(fontSize: 16, color: Colors.white),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        GestureDetector(
+                                          onTap: _showBMIInfo,
+                                          child: MouseRegion(
+                                            cursor: SystemMouseCursors.click,
+                                            child: Icon(
+                                              Icons.info_outline,
+                                              size: 20,
+                                              color: Colors.blueAccent.shade100,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: _bmi == 0
+                                          ? Colors.grey.withOpacity(0.3)
+                                          : _bmi < 18.5
+                                              ? Color(0xFFFF6B6B).withOpacity(0.2)
+                                              : _bmi < 25
+                                                  ? Color(0xFF51CF66).withOpacity(0.2)
+                                                  : _bmi < 30
+                                                      ? Color(0xFFFFD43B).withOpacity(0.2)
+                                                      : Color(0xFFFF8C42).withOpacity(0.2),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: _bmi == 0
+                                            ? Colors.grey
+                                            : _bmi < 18.5
+                                                ? Color(0xFFFF6B6B)
+                                                : _bmi < 25
+                                                    ? Color(0xFF51CF66)
+                                                    : _bmi < 30
+                                                        ? Color(0xFFFFD43B)
+                                                        : Color(0xFFFF8C42),
+                                      ),
+                                    ),
+                                    child: Column(
+                                      children: [
+                                        Text(
+                                          _bmi > 0 ? _bmi.toStringAsFixed(1) : 'N/A',
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.bold,
+                                            color: _bmi == 0
+                                                ? Colors.grey
+                                                : _bmi < 18.5
+                                                    ? Color(0xFFFF6B6B)
+                                                    : _bmi < 25
+                                                        ? Color(0xFF51CF66)
+                                                        : _bmi < 30
+                                                            ? Color(0xFFFFD43B)
+                                                            : Color(0xFFFF8C42),
+                                          ),
+                                        ),
+                                        if (_bmi > 0)
+                                          Text(
+                                            BMICalculator.getBMICategory(_bmi),
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              color: _bmi < 18.5
+                                                  ? Color(0xFFFF6B6B)
+                                                  : _bmi < 25
+                                                      ? Color(0xFF51CF66)
+                                                      : _bmi < 30
+                                                          ? Color(0xFFFFD43B)
+                                                          : Color(0xFFFF8C42),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
                                   ),
                                 ],
                               ),

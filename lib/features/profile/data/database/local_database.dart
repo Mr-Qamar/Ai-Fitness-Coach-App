@@ -18,7 +18,7 @@ class LocalDatabase {
     String path = join(await getDatabasesPath(), 'user_data.db');
     return await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -33,6 +33,7 @@ class LocalDatabase {
         weight REAL DEFAULT 0.0,
         height_feet INTEGER DEFAULT 0,
         height_inches INTEGER DEFAULT 0,
+        bmi REAL DEFAULT 0.0,
         created_at INTEGER,
         updated_at INTEGER
       )
@@ -87,6 +88,15 @@ class LocalDatabase {
         )
       ''');
     }
+    if (oldVersion < 3) {
+      // Add BMI column for version 3
+      try {
+        await db.execute('ALTER TABLE user_profile ADD COLUMN bmi REAL DEFAULT 0.0');
+      } catch (e) {
+        // Column might already exist
+        print('Error adding BMI column: $e');
+      }
+    }
   }
 
   // User Profile Methods
@@ -95,6 +105,7 @@ class LocalDatabase {
     double? weight,
     int? heightFeet,
     int? heightInches,
+    double? bmi,
   }) async {
     final db = await database;
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -106,6 +117,7 @@ class LocalDatabase {
         'weight': weight ?? 0.0,
         'height_feet': heightFeet ?? 0,
         'height_inches': heightInches ?? 0,
+        'bmi': bmi ?? 0.0,
         'created_at': now,
         'updated_at': now,
       },
@@ -149,6 +161,19 @@ class LocalDatabase {
       {
         'height_feet': heightFeet,
         'height_inches': heightInches,
+        'updated_at': DateTime.now().millisecondsSinceEpoch,
+      },
+      where: 'user_id = ?',
+      whereArgs: [userId],
+    );
+  }
+
+  Future<void> updateUserBMI(String userId, double bmi) async {
+    final db = await database;
+    await db.update(
+      'user_profile',
+      {
+        'bmi': bmi,
         'updated_at': DateTime.now().millisecondsSinceEpoch,
       },
       where: 'user_id = ?',
